@@ -1,0 +1,6 @@
+{
+  "name": "Glacier Fury",
+  "description": "Yuqori grafikali, real fizika va yorqin animatsiyalarga boy 1v1 va 2 o'yinchili hokkey o'yini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
