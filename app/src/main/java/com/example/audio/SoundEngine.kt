@@ -11,7 +11,7 @@ import kotlin.math.tanh
 import kotlin.random.Random
 
 /**
- * Procedural real-time synthesized sound engine for Glacier Fury.
+ * Procedural real-time synthesized SFX engine for Glacier Fury 6v6.
  * Zero external audio assets or permissions required.
  */
 class SoundEngine {
@@ -22,16 +22,19 @@ class SoundEngine {
     @Volatile
     var enabled: Boolean = true
 
-    private val hitSoft by lazy { synthMalletHit(freq = 280.0, dur = 0.085, gain = 0.72, bright = false) }
-    private val hitHard by lazy { synthMalletHit(freq = 390.0, dur = 0.125, gain = 0.92, bright = true) }
+    private val hitSoft by lazy { synthMalletHit(freq = 270.0, dur = 0.08, gain = 0.68, bright = false) }
+    private val hitHard by lazy { synthMalletHit(freq = 395.0, dur = 0.12, gain = 0.90, bright = true) }
     private val superShot by lazy { synthSuperShot() }
+    private val passTap by lazy { synthMalletHit(freq = 520.0, dur = 0.06, gain = 0.58, bright = true) }
+    private val bodyCheck by lazy { synthBodyCheck() }
     private val wallThud by lazy { synthWallBounce() }
     private val goalHorn by lazy { synthGoalHorn() }
     private val saveChime by lazy { synthSaveChime() }
-    private val tickNormal by lazy { synthBeep(freq = 640.0, dur = 0.09, gain = 0.45) }
-    private val tickGo by lazy { synthBeep(freq = 980.0, dur = 0.22, gain = 0.58) }
+    private val whistle by lazy { synthWhistle() }
+    private val tickNormal by lazy { synthBeep(freq = 640.0, dur = 0.08, gain = 0.42) }
+    private val tickGo by lazy { synthBeep(freq = 980.0, dur = 0.20, gain = 0.55) }
     private val victoryFanfare by lazy { synthVictoryFanfare() }
-    private val uiClick by lazy { synthBeep(freq = 760.0, dur = 0.035, gain = 0.24) }
+    private val uiClick by lazy { synthBeep(freq = 760.0, dur = 0.032, gain = 0.24) }
 
     fun playMalletHit(intensity: Float, isSuperShot: Boolean) {
         if (!enabled) return
@@ -44,9 +47,19 @@ class SoundEngine {
         }
     }
 
+    fun playPass() {
+        if (!enabled) return
+        playAsync(passTap, volume = 0.65f)
+    }
+
+    fun playBodyCheck() {
+        if (!enabled) return
+        playAsync(bodyCheck, volume = 0.85f)
+    }
+
     fun playWallBounce(intensity: Float) {
         if (!enabled) return
-        val vol = (0.2f + intensity * 0.55f).coerceIn(0.18f, 0.78f)
+        val vol = (0.2f + intensity * 0.5f).coerceIn(0.18f, 0.72f)
         playAsync(wallThud, volume = vol)
     }
 
@@ -57,12 +70,17 @@ class SoundEngine {
 
     fun playSave() {
         if (!enabled) return
-        playAsync(saveChime, volume = 0.65f)
+        playAsync(saveChime, volume = 0.7f)
+    }
+
+    fun playWhistle() {
+        if (!enabled) return
+        playAsync(whistle, volume = 0.62f)
     }
 
     fun playCountdown(isGo: Boolean) {
         if (!enabled) return
-        playAsync(if (isGo) tickGo else tickNormal, volume = if (isGo) 0.7f else 0.5f)
+        playAsync(if (isGo) tickGo else tickNormal, volume = if (isGo) 0.68f else 0.48f)
     }
 
     fun playVictory() {
@@ -72,7 +90,7 @@ class SoundEngine {
 
     fun playClick() {
         if (!enabled) return
-        playAsync(uiClick, volume = 0.4f)
+        playAsync(uiClick, volume = 0.38f)
     }
 
     fun release() {
@@ -110,11 +128,9 @@ class SoundEngine {
                     track.stop()
                     track.release()
                 } catch (_: Throwable) {
-                    // Ignore audio hardware interruptions safely
                 }
             }
         } catch (_: Throwable) {
-            // Executor already shut down
         }
     }
 
@@ -124,11 +140,36 @@ class SoundEngine {
         return ShortArray(count) { i ->
             val t = i.toDouble() / sampleRate
             val env = exp(-t * (if (bright) 28.0 else 36.0))
-            val clickEnv = exp(-t * 140.0)
+            val clickEnv = exp(-t * 145.0)
             val body = sin(2.0 * PI * (freq * (1.0 - t * 2.2)) * t)
             val overtone = sin(2.0 * PI * (freq * 2.42) * t) * (if (bright) 0.45 else 0.25)
             val noise = (rng.nextDouble() * 2.0 - 1.0) * clickEnv * 0.55
             val s = (body + overtone) * env * gain + noise * gain
+            (s.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+        }
+    }
+
+    private fun synthBodyCheck(): ShortArray {
+        val dur = 0.16
+        val count = (sampleRate * dur).toInt()
+        val rng = Random(55)
+        return ShortArray(count) { i ->
+            val t = i.toDouble() / sampleRate
+            val thump = sin(2.0 * PI * (95.0 - t * 240.0).coerceAtLeast(38.0) * t) * exp(-t * 22.0) * 0.9
+            val crunch = (rng.nextDouble() * 2.0 - 1.0) * exp(-t * 48.0) * 0.45
+            val s = tanh((thump + crunch) * 1.4)
+            (s.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
+        }
+    }
+
+    private fun synthWhistle(): ShortArray {
+        val dur = 0.36
+        val count = (sampleRate * dur).toInt()
+        return ShortArray(count) { i ->
+            val t = i.toDouble() / sampleRate
+            val env = (t / 0.015).coerceIn(0.0, 1.0) * (if (t > 0.28) ((0.36 - t) / 0.08).coerceIn(0.0, 1.0) else 1.0)
+            val trill = 1.0 + 0.032 * sin(2.0 * PI * 32.0 * t)
+            val s = (sin(2.0 * PI * 2650.0 * trill * t) * 0.65 + sin(2.0 * PI * 2780.0 * t) * 0.22) * env * 0.42
             (s.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
         }
     }
@@ -168,15 +209,14 @@ class SoundEngine {
     }
 
     private fun synthGoalHorn(): ShortArray {
-        val dur = 1.15
+        val dur = 1.25
         val count = (sampleRate * dur).toInt()
         val rng = Random(7)
-        // Rich brassy hockey stadium horn chord (D#3, G3, A#3 slight detune)
         val freqs = doubleArrayOf(155.56, 156.4, 196.0, 233.08, 311.13)
         return ShortArray(count) { i ->
             val t = i.toDouble() / sampleRate
             val attack = (t / 0.045).coerceIn(0.0, 1.0)
-            val release = if (t > 0.78) (1.0 - (t - 0.78) / 0.37).coerceIn(0.0, 1.0) else 1.0
+            val release = if (t > 0.82) (1.0 - (t - 0.82) / 0.43).coerceIn(0.0, 1.0) else 1.0
             val hornEnv = attack * release
             var horn = 0.0
             for (f in freqs) {
@@ -186,9 +226,8 @@ class SoundEngine {
                 horn += (base + harm2 + harm3)
             }
             horn = tanh((horn / freqs.size) * 2.1) * hornEnv * 0.72
-            // Crowd roar texture behind the horn
             val crowdEnv = (t / 0.14).coerceIn(0.0, 1.0) * (1.0 - (t / dur) * 0.45)
-            val crowd = (rng.nextDouble() * 2.0 - 1.0) * crowdEnv * 0.18
+            val crowd = (rng.nextDouble() * 2.0 - 1.0) * crowdEnv * 0.20
             val s = horn + crowd
             (s.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
         }
@@ -217,13 +256,13 @@ class SoundEngine {
     }
 
     private fun synthVictoryFanfare(): ShortArray {
-        val dur = 1.05
+        val dur = 1.08
         val count = (sampleRate * dur).toInt()
         val notes = listOf(
-            Triple(523.25, 0.00, 0.22), // C5
-            Triple(659.25, 0.14, 0.22), // E5
-            Triple(783.99, 0.28, 0.22), // G5
-            Triple(1046.5, 0.44, 0.60)  // C6
+            Triple(523.25, 0.00, 0.22),
+            Triple(659.25, 0.14, 0.22),
+            Triple(783.99, 0.28, 0.22),
+            Triple(1046.5, 0.44, 0.62)
         )
         return ShortArray(count) { i ->
             val t = i.toDouble() / sampleRate

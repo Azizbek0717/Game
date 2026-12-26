@@ -25,9 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SportsHockey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.game.GameSnapshot
+import com.example.game.TeamMatchSnapshot
 import com.example.ui.theme.ArenaBorder
 import com.example.ui.theme.ArenaDeepNavy
 import com.example.ui.theme.ArenaSurface
@@ -68,26 +68,15 @@ import com.example.ui.theme.VictoryEmerald
 
 @Composable
 fun VictoryOverlay(
-    snapshot: GameSnapshot,
-    isTwoPlayer: Boolean,
-    isNewRecordSpeed: Boolean,
+    snapshot: TeamMatchSnapshot,
+    isNewSpeedRecord: Boolean,
     onRematch: () -> Unit,
     onMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val player1Won = snapshot.winner == 1
-    val accent = when {
-        isTwoPlayer && player1Won -> IceCyan
-        isTwoPlayer && !player1Won -> BlazeOrange
-        player1Won -> TrophyGold
-        else -> BlazeRed
-    }
-    val title = when {
-        isTwoPlayer && player1Won -> stringResource(R.string.victory_p1)
-        isTwoPlayer -> stringResource(R.string.victory_p2)
-        player1Won -> stringResource(R.string.victory_you)
-        else -> stringResource(R.string.victory_defeat)
-    }
+    val team1Won = snapshot.winnerTeam == 1
+    val accent = if (team1Won) TrophyGold else BlazeRed
+    val title = if (team1Won) stringResource(R.string.victory_you) else stringResource(R.string.victory_defeat)
 
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_championship_cup_1798320877083)
@@ -107,7 +96,7 @@ fun VictoryOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ArenaVoid.copy(alpha = 0.78f))
+            .background(ArenaVoid.copy(alpha = 0.80f))
             .clickable(enabled = true, onClick = {}),
         contentAlignment = Alignment.Center
     ) {
@@ -124,20 +113,12 @@ fun VictoryOverlay(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Glowing Trophy Artwork
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(136.dp)
-                ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(134.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(134.dp)
+                            .size(132.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(accent.copy(alpha = 0.42f), Color.Transparent)
-                                )
-                            )
+                            .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.44f), Color.Transparent)))
                     )
                     AsyncImage(
                         model = R.drawable.img_championship_cup_1798320877083,
@@ -146,102 +127,78 @@ fun VictoryOverlay(
                         error = previewPainter,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(116.dp)
+                            .size(114.dp)
                             .scale(cupScale)
                             .clip(CircleShape)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = title,
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontFamily = RussoOneFamily,
-                        fontSize = if (isTwoPlayer) 26.sp else 34.sp,
+                        fontSize = 34.sp,
                         letterSpacing = 1.8.sp
                     ),
                     color = accent,
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // Final Score Display
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        text = snapshot.p1Score.toString(),
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = RussoOneFamily,
-                            fontSize = 48.sp
-                        ),
+                        snapshot.scoreTeam1.toString(),
+                        style = MaterialTheme.typography.displayLarge.copy(fontFamily = RussoOneFamily, fontSize = 48.sp),
                         color = IceCyan
                     )
+                    Text(":", style = MaterialTheme.typography.displayMedium, color = IceMist)
                     Text(
-                        text = ":",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = IceMist
-                    )
-                    Text(
-                        text = snapshot.p2Score.toString(),
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = RussoOneFamily,
-                            fontSize = 48.sp
-                        ),
+                        snapshot.scoreTeam2.toString(),
+                        style = MaterialTheme.typography.displayLarge.copy(fontFamily = RussoOneFamily, fontSize = 48.sp),
                         color = BlazeOrange
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Match Stats Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MatchStatCard(
                         icon = Icons.Rounded.Bolt,
-                        tint = if (isNewRecordSpeed) TrophyGold else IceCyan,
+                        tint = if (isNewSpeedRecord) TrophyGold else IceCyan,
                         value = "${snapshot.maxSpeedKmh}",
                         label = stringResource(R.string.stat_fastest),
                         modifier = Modifier.weight(1f)
                     )
                     MatchStatCard(
-                        icon = Icons.Rounded.Shield,
-                        tint = VictoryEmerald,
-                        value = snapshot.p1Saves.toString(),
-                        label = stringResource(R.string.stat_saves),
+                        icon = Icons.Rounded.SportsHockey,
+                        tint = BlazeOrange,
+                        value = snapshot.shotsTeam1.toString(),
+                        label = stringResource(R.string.stat_shots),
                         modifier = Modifier.weight(1f)
                     )
                     MatchStatCard(
-                        icon = Icons.Rounded.LocalFireDepartment,
-                        tint = BlazeOrange,
-                        value = snapshot.p1Slapshots.toString(),
-                        label = stringResource(R.string.stat_slapshots),
+                        icon = Icons.Rounded.Shield,
+                        tint = VictoryEmerald,
+                        value = snapshot.savesTeam1.toString(),
+                        label = stringResource(R.string.stat_saves),
                         modifier = Modifier.weight(1f)
                     )
                 }
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                OverlayActionButton(
-                    text = stringResource(R.string.btn_rematch),
-                    icon = Icons.Rounded.Refresh,
-                    primary = true,
-                    testTag = "rematch_button",
-                    onClick = onRematch
-                )
+                OverlayActionButton(stringResource(R.string.btn_rematch), Icons.Rounded.Refresh, true, "rematch_button", onRematch)
                 Spacer(modifier = Modifier.height(10.dp))
-                OverlayActionButton(
-                    text = stringResource(R.string.btn_menu),
-                    icon = Icons.Rounded.Home,
-                    primary = false,
-                    testTag = "victory_menu_button",
-                    onClick = onMenu
-                )
+                OverlayActionButton(stringResource(R.string.btn_menu), Icons.Rounded.Home, false, "victory_menu_button", onMenu)
             }
         }
     }
@@ -266,18 +223,10 @@ private fun MatchStatCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(18.dp)
-            )
+            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = ChakraPetchFamily,
-                    fontWeight = FontWeight.Bold
-                ),
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = ChakraPetchFamily, fontWeight = FontWeight.Bold),
                 color = IceWhite
             )
             Text(

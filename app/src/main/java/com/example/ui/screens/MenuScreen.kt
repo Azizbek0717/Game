@@ -1,16 +1,11 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,21 +25,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SportsHockey
-import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,7 +48,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -72,9 +60,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.game.ArenaTheme
-import com.example.game.Difficulty
 import com.example.game.GameMode
-import com.example.game.PlayerStats
+import com.example.game.TeamSettings
 import com.example.ui.components.MenuAtmosphere
 import com.example.ui.theme.ArenaBorder
 import com.example.ui.theme.ArenaDeepNavy
@@ -90,38 +77,35 @@ import com.example.ui.theme.TrophyGold
 
 @Composable
 fun MenuScreen(
-    stats: PlayerStats,
+    settings: TeamSettings,
     onSelectMode: (GameMode) -> Unit,
-    onSelectDifficulty: (Difficulty) -> Unit,
     onSelectArena: (ArenaTheme) -> Unit,
-    onSelectTargetScore: (Int) -> Unit,
     onToggleSound: () -> Unit,
-    onToggleHaptics: () -> Unit,
-    onStartMatch: () -> Unit,
+    onPlayClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_arena_hero_1798320876791)
     } else null
 
-    val infinite = rememberInfiniteTransition(label = "menu_pulse")
+    val infinite = rememberInfiniteTransition(label = "home_pulse")
     val ctaScale by infinite.animateFloat(
         initialValue = 1f,
-        targetValue = 1.032f,
+        targetValue = 1.036f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1150, easing = FastOutSlowInEasing),
+            animation = tween(1100, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "cta_scale"
     )
     val glowAlpha by infinite.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.85f,
+        initialValue = 0.42f,
+        targetValue = 0.88f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
+            animation = tween(1450, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "title_glow"
+        label = "logo_glow"
     )
 
     Box(
@@ -129,7 +113,7 @@ fun MenuScreen(
             .fillMaxSize()
             .background(ArenaVoid)
     ) {
-        // Full-bleed generated championship arena hero art
+        // Full-bleed epic ice hockey arena key art
         AsyncImage(
             model = R.drawable.img_arena_hero_1798320876791,
             contentDescription = stringResource(R.string.cd_hero_arena),
@@ -139,541 +123,307 @@ fun MenuScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Atmospheric readability gradient over the arena image
+        // Cinematic dark gradient vignette
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            ArenaVoid.copy(alpha = 0.72f),
-                            ArenaDeepNavy.copy(alpha = 0.42f),
-                            ArenaVoid.copy(alpha = 0.82f),
-                            ArenaVoid.copy(alpha = 0.96f)
+                            ArenaVoid.copy(alpha = 0.65f),
+                            ArenaDeepNavy.copy(alpha = 0.25f),
+                            ArenaVoid.copy(alpha = 0.68f),
+                            ArenaVoid.copy(alpha = 0.94f)
                         )
                     )
                 )
         )
 
-        // Sweeping volumetric spotlights & drifting snow/frost
+        // Sweeping spotlights & drifting snow
         MenuAtmosphere(modifier = Modifier.fillMaxSize())
 
-        // Foreground Menu Content
+        // Ultra-Clean, Zero-Clutter Layout
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 24.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Utility Row (Sound & Haptic toggles)
+            // Minimal Top Bar: Wins/Speed badge + Music toggle
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 540.dp),
+                    .widthIn(max = 520.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = ArenaSurface.copy(alpha = 0.72f),
-                    border = BorderStroke(1.dp, IceCyan.copy(alpha = 0.35f))
+                    color = ArenaDeepNavy.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, ArenaBorder.copy(alpha = 0.7f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Rounded.EmojiEvents, null, tint = TrophyGold, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = settings.totalWins.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = IceWhite
+                            )
+                        }
+                        if (settings.fastestShotKmh > 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(Icons.Rounded.Bolt, null, tint = IceCyan, modifier = Modifier.size(15.dp))
+                                Text(
+                                    text = "${settings.fastestShotKmh}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = IceCyan
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = if (settings.soundEnabled) ArenaSurface.copy(alpha = 0.85f) else ArenaVoid.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, if (settings.soundEnabled) IceCyan.copy(alpha = 0.55f) else ArenaBorder)
+                ) {
+                    IconButton(
+                        onClick = onToggleSound,
+                        modifier = Modifier.testTag("menu_sound_toggle")
+                    ) {
+                        Icon(
+                            imageVector = if (settings.soundEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                            contentDescription = stringResource(R.string.cd_sound_toggle),
+                            tint = if (settings.soundEnabled) IceCyan else IceMist.copy(alpha = 0.55f),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            // Center Hero Branding
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = ArenaSurface.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, IceCyan.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SportsHockey,
-                            contentDescription = null,
-                            tint = IceCyan,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Icon(Icons.Rounded.SportsHockey, null, tint = IceCyan, modifier = Modifier.size(16.dp))
+                        val badgeRes = when (settings.selectedMode) {
+                            GameMode.MODE_1V1 -> R.string.badge_1v1
+                            GameMode.MODE_3V3 -> R.string.badge_3v3
+                            GameMode.MODE_6V6 -> R.string.badge_6v6
+                        }
                         Text(
-                            text = stringResource(R.string.subtitle_arena),
-                            style = MaterialTheme.typography.labelSmall,
+                            text = stringResource(badgeRes),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = ChakraPetchFamily,
+                                letterSpacing = 1.6.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
                             color = IceWhite
                         )
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GlassIconButton(
-                        icon = if (stats.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                        active = stats.soundEnabled,
-                        contentDescription = stringResource(R.string.cd_sound_toggle),
-                        testTag = "menu_sound_toggle",
-                        onClick = onToggleSound
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 270.dp, height = 96.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(IceCyan.copy(alpha = glowAlpha * 0.36f), Color.Transparent)
+                                )
+                            )
                     )
-                    GlassIconButton(
-                        icon = Icons.Rounded.Vibration,
-                        active = stats.hapticsEnabled,
-                        contentDescription = stringResource(R.string.cd_haptic_toggle),
-                        testTag = "menu_haptic_toggle",
-                        onClick = onToggleHaptics
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "GLACIER",
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontFamily = RussoOneFamily,
+                                fontSize = 54.sp,
+                                letterSpacing = 5.sp,
+                                brush = Brush.verticalGradient(listOf(IceWhite, IceCyan))
+                            ),
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "FURY",
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontFamily = RussoOneFamily,
+                                fontSize = 62.sp,
+                                lineHeight = 58.sp,
+                                letterSpacing = 10.sp,
+                                brush = Brush.horizontalGradient(listOf(BlazeOrange, TrophyGold, BlazeOrange))
+                            ),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            // Bottom Action Zone: Mode Switch + Arena Swatches + Single Bold PLAY CTA
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 380.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Sleek 3-way Game Mode Selector (1×1 / 3×3 / 6×6)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GameMode.entries.forEach { mode ->
+                        val selected = settings.selectedMode == mode
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selected) IceCyan.copy(alpha = 0.22f) else ArenaDeepNavy.copy(alpha = 0.56f),
+                            border = BorderStroke(
+                                width = if (selected) 1.8.dp else 1.dp,
+                                color = if (selected) IceCyan else ArenaBorder.copy(alpha = 0.55f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onSelectMode(mode) }
+                                .testTag("mode_${mode.name.lowercase()}")
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = mode.shortLabel,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = RussoOneFamily,
+                                        letterSpacing = 1.2.sp
+                                    ),
+                                    color = if (selected) IceWhite else IceMist
+                                )
+                            }
+                        }
+                    }
+                }
 
-            // Hero Title Block
-            Box(contentAlignment = Alignment.Center) {
+                // Sleek visual arena pills
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ArenaTheme.entries.forEach { arena ->
+                        val selected = settings.selectedArena == arena
+                        val label = when (arena) {
+                            ArenaTheme.OLYMPIC -> stringResource(R.string.arena_olympic)
+                            ArenaTheme.NEON -> stringResource(R.string.arena_neon)
+                            ArenaTheme.ARCTIC -> stringResource(R.string.arena_arctic)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selected) ArenaSurface.copy(alpha = 0.90f) else ArenaDeepNavy.copy(alpha = 0.56f),
+                            border = BorderStroke(
+                                width = if (selected) 1.6.dp else 1.dp,
+                                color = if (selected) arena.p1Glow else ArenaBorder.copy(alpha = 0.55f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { onSelectArena(arena) }
+                                .testTag("arena_${arena.name.lowercase()}")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(listOf(arena.iceCenter, arena.centerLine))
+                                        )
+                                        .border(1.dp, arena.p1Glow, CircleShape)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) IceWhite else IceMist,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Giant Glowing PLAY Button
                 Box(
                     modifier = Modifier
-                        .size(width = 240.dp, height = 74.dp)
+                        .fillMaxWidth()
+                        .scale(ctaScale)
+                        .height(68.dp)
+                        .shadow(
+                            elevation = 22.dp,
+                            shape = RoundedCornerShape(34.dp),
+                            ambientColor = IceCyan,
+                            spotColor = IceCyan
+                        )
+                        .clip(RoundedCornerShape(34.dp))
                         .background(
-                            Brush.radialGradient(
-                                colors = listOf(IceCyan.copy(alpha = glowAlpha * 0.35f), Color.Transparent)
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF0088EE), IceCyan, Color(0xFF00B4FF))
                             )
                         )
-                )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "GLACIER",
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = RussoOneFamily,
-                            fontSize = 46.sp,
-                            letterSpacing = 4.sp,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(IceWhite, IceCyan)
-                            )
-                        ),
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = "FURY",
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = RussoOneFamily,
-                            fontSize = 54.sp,
-                            lineHeight = 52.sp,
-                            letterSpacing = 8.sp,
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(BlazeOrange, TrophyGold, BlazeOrange)
-                            )
-                        ),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 0.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Compact Record Strip
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 460.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                RecordChip(
-                    icon = Icons.Rounded.EmojiEvents,
-                    iconTint = TrophyGold,
-                    value = stats.totalWins.toString(),
-                    label = stringResource(R.string.label_wins),
-                    modifier = Modifier.weight(1f)
-                )
-                RecordChip(
-                    icon = Icons.Rounded.LocalFireDepartment,
-                    iconTint = BlazeOrange,
-                    value = "×${stats.bestStreak}",
-                    label = stringResource(R.string.label_streak),
-                    modifier = Modifier.weight(1f)
-                )
-                RecordChip(
-                    icon = Icons.Rounded.Bolt,
-                    iconTint = IceCyan,
-                    value = if (stats.fastestShotKmh > 0) "${stats.fastestShotKmh}" else "—",
-                    label = stringResource(R.string.label_max_speed),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Main Glass Selector Panel
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = ArenaDeepNavy.copy(alpha = 0.80f),
-                border = BorderStroke(1.dp, ArenaBorder.copy(alpha = 0.85f)),
-                tonalElevation = 8.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 480.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .border(1.5.dp, IceWhite.copy(alpha = 0.78f), RoundedCornerShape(34.dp))
+                        .clickable(onClick = onPlayClick)
+                        .testTag("play_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    // Game Mode Selector
-                    SectionHeader(text = stringResource(R.string.label_mode))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        ModeChip(
-                            title = stringResource(R.string.mode_vs_ai),
-                            icon = Icons.Rounded.SmartToy,
-                            selected = stats.selectedMode == GameMode.VS_AI,
-                            onClick = { onSelectMode(GameMode.VS_AI) },
-                            testTag = "mode_vs_ai",
-                            modifier = Modifier.weight(1f)
+                        Icon(Icons.Rounded.PlayArrow, null, tint = ArenaVoid, modifier = Modifier.size(34.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.btn_play),
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontFamily = RussoOneFamily,
+                                fontSize = 26.sp,
+                                letterSpacing = 2.5.sp
+                            ),
+                            color = ArenaVoid
                         )
-                        ModeChip(
-                            title = stringResource(R.string.mode_two_player),
-                            icon = Icons.Rounded.People,
-                            selected = stats.selectedMode == GameMode.TWO_PLAYER,
-                            onClick = { onSelectMode(GameMode.TWO_PLAYER) },
-                            testTag = "mode_two_player",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    // AI Difficulty Selector (shown cleanly for 1v1 Bot mode)
-                    AnimatedVisibility(
-                        visible = stats.selectedMode == GameMode.VS_AI,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SectionHeader(text = stringResource(R.string.label_difficulty))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Difficulty.entries.forEach { diff ->
-                                    val label = when (diff) {
-                                        Difficulty.EASY -> stringResource(R.string.diff_easy)
-                                        Difficulty.MEDIUM -> stringResource(R.string.diff_medium)
-                                        Difficulty.HARD -> stringResource(R.string.diff_hard)
-                                    }
-                                    SegmentOptionChip(
-                                        label = label,
-                                        selected = stats.selectedDifficulty == diff,
-                                        accentColor = when (diff) {
-                                            Difficulty.EASY -> IceCyan
-                                            Difficulty.MEDIUM -> TrophyGold
-                                            Difficulty.HARD -> BlazeOrange
-                                        },
-                                        onClick = { onSelectDifficulty(diff) },
-                                        testTag = "diff_${diff.name.lowercase()}",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Ice Arena Style Picker
-                    SectionHeader(text = stringResource(R.string.label_arena))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ArenaTheme.entries.forEach { arena ->
-                            val label = when (arena) {
-                                ArenaTheme.OLYMPIC -> stringResource(R.string.arena_olympic)
-                                ArenaTheme.NEON -> stringResource(R.string.arena_neon)
-                                ArenaTheme.ARCTIC -> stringResource(R.string.arena_arctic)
-                            }
-                            ArenaSwatchChip(
-                                label = label,
-                                arena = arena,
-                                selected = stats.selectedArena == arena,
-                                onClick = { onSelectArena(arena) },
-                                testTag = "arena_${arena.name.lowercase()}",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    // Target Score Picker
-                    SectionHeader(text = stringResource(R.string.label_goals))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(5, 7, 10).forEach { target ->
-                            SegmentOptionChip(
-                                label = "$target",
-                                selected = stats.targetScore == target,
-                                accentColor = IceCyan,
-                                onClick = { onSelectTargetScore(target) },
-                                testTag = "target_$target",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            // Primary Pulsing CTA Button
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 360.dp)
-                    .scale(ctaScale)
-                    .height(64.dp)
-                    .shadow(
-                        elevation = 18.dp,
-                        shape = RoundedCornerShape(32.dp),
-                        ambientColor = IceCyan,
-                        spotColor = IceCyan
-                    )
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(Color(0xFF0088EE), IceCyan, Color(0xFF00B4FF))
-                        )
-                    )
-                    .border(
-                        width = 1.5.dp,
-                        color = IceWhite.copy(alpha = 0.72f),
-                        shape = RoundedCornerShape(32.dp)
-                    )
-                    .clickable(onClick = onStartMatch)
-                    .testTag("play_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = ArenaVoid,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.btn_play),
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontFamily = RussoOneFamily,
-                            fontSize = 24.sp,
-                            letterSpacing = 2.sp
-                        ),
-                        color = ArenaVoid
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-        }
-    }
-}
-
-@Composable
-private fun GlassIconButton(
-    icon: ImageVector,
-    active: Boolean,
-    contentDescription: String,
-    testTag: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = CircleShape,
-        color = if (active) ArenaSurface.copy(alpha = 0.85f) else ArenaVoid.copy(alpha = 0.65f),
-        border = BorderStroke(1.dp, if (active) IceCyan.copy(alpha = 0.5f) else ArenaBorder.copy(alpha = 0.5f))
-    ) {
-        IconButton(
-            onClick = onClick,
-            modifier = Modifier.testTag(testTag)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (active) IceCyan else IceMist.copy(alpha = 0.55f),
-                modifier = Modifier.size(22.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun RecordChip(
-    icon: ImageVector,
-    iconTint: Color,
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = ArenaDeepNavy.copy(alpha = 0.78f),
-        border = BorderStroke(1.dp, ArenaBorder.copy(alpha = 0.7f)),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = ChakraPetchFamily,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = IceWhite
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = IceMist.copy(alpha = 0.85f),
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall.copy(
-            letterSpacing = 1.4.sp,
-            fontWeight = FontWeight.Bold
-        ),
-        color = IceMist.copy(alpha = 0.85f)
-    )
-}
-
-@Composable
-private fun ModeChip(
-    title: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) IceCyan.copy(alpha = 0.18f) else ArenaSurface.copy(alpha = 0.65f),
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) IceCyan else ArenaBorder.copy(alpha = 0.65f)
-        ),
-        modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) IceCyan else IceMist,
-                modifier = Modifier.size(19.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                color = if (selected) IceWhite else IceMist,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun SegmentOptionChip(
-    label: String,
-    selected: Boolean,
-    accentColor: Color,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) accentColor.copy(alpha = 0.22f) else ArenaSurface.copy(alpha = 0.58f),
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) accentColor else ArenaBorder.copy(alpha = 0.55f)
-        ),
-        modifier = modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) IceWhite else IceMist.copy(alpha = 0.85f),
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun ArenaSwatchChip(
-    label: String,
-    arena: ArenaTheme,
-    selected: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) arena.p1Glow.copy(alpha = 0.16f) else ArenaSurface.copy(alpha = 0.6f),
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) arena.p1Glow else ArenaBorder.copy(alpha = 0.55f)
-        ),
-        modifier = modifier
-            .height(54.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .testTag(testTag)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 28.dp, height = 12.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(arena.iceCenter, arena.iceEdge)
-                        )
-                    )
-                    .border(1.dp, arena.centerLine, RoundedCornerShape(6.dp))
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (selected) IceWhite else IceMist,
-                maxLines = 1
-            )
         }
     }
 }

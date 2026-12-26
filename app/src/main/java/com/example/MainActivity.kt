@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,16 +22,19 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.game.GameScreenRoute
+import com.example.game.AppRoute
 import com.example.game.HapticPulse
-import com.example.game.HockeyViewModel
+import com.example.game.TeamHockeyViewModel
 import com.example.ui.screens.GameScreen
 import com.example.ui.screens.MenuScreen
+import com.example.ui.screens.PositionSelectScreen
 import com.example.ui.theme.GlacierFuryTheme
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+
+    private val vm: TeamHockeyViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -48,20 +52,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             GlacierFuryTheme {
-                val vm: HockeyViewModel = viewModel()
                 val uiState by vm.uiState.collectAsStateWithLifecycle()
                 val view = LocalView.current
 
-                // Tactile haptic pulses wired cleanly to game collisions & goals
                 LaunchedEffect(vm) {
                     vm.haptics.collect { pulse ->
                         when (pulse) {
-                            HapticPulse.LIGHT -> {
-                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            }
-                            HapticPulse.HEAVY -> {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            }
+                            HapticPulse.LIGHT -> view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            HapticPulse.HEAVY -> view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             HapticPulse.GOAL -> {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                                 delay(110)
@@ -76,34 +74,42 @@ class MainActivity : ComponentActivity() {
                     transitionSpec = {
                         (fadeIn() + scaleIn(initialScale = 0.96f)) togetherWith fadeOut()
                     },
-                    label = "screen_route"
+                    label = "app_route"
                 ) { route ->
                     when (route) {
-                        GameScreenRoute.MENU -> {
+                        AppRoute.MENU -> {
                             MenuScreen(
-                                stats = uiState.stats,
-                                onSelectMode = vm::selectMode,
-                                onSelectDifficulty = vm::selectDifficulty,
+                                settings = uiState.settings,
+                                onSelectMode = vm::selectGameMode,
                                 onSelectArena = vm::selectArena,
-                                onSelectTargetScore = vm::selectTargetScore,
                                 onToggleSound = vm::toggleSound,
-                                onToggleHaptics = vm::toggleHaptics,
-                                onStartMatch = vm::startMatch
+                                onPlayClick = vm::openPlayFlow
                             )
                         }
 
-                        GameScreenRoute.PLAYING -> {
+                        AppRoute.POSITION_SELECT -> {
+                            PositionSelectScreen(
+                                settings = uiState.settings,
+                                onSelectPosition = vm::selectPosition,
+                                onSelectDifficulty = vm::selectDifficulty,
+                                onSelectPeriodSeconds = vm::selectPeriodSeconds,
+                                onBack = vm::backToMenu,
+                                onEnterIce = vm::startMatch
+                            )
+                        }
+
+                        AppRoute.PLAYING -> {
                             GameScreen(
                                 snapshot = uiState.snapshot,
-                                stats = uiState.stats,
-                                isNewRecordSpeed = uiState.isNewRecordSpeed,
+                                settings = uiState.settings,
+                                isNewSpeedRecord = uiState.isNewSpeedRecord,
                                 engine = vm.engine,
                                 onStepFrame = vm::stepFrame,
-                                onWorldMeasured = vm::onWorldMeasured,
                                 onPause = vm::pauseMatch,
                                 onResume = vm::resumeMatch,
+                                onNextPeriod = vm::nextPeriod,
                                 onRestart = vm::restartMatch,
-                                onReturnToMenu = vm::returnToMenu,
+                                onReturnToMenu = vm::backToMenu,
                                 onToggleSound = vm::toggleSound
                             )
                         }
@@ -111,6 +117,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.onAppResume()
+        applyImmersiveFullscreen()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        vm.onAppPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
