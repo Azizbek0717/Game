@@ -234,6 +234,35 @@ class TeamHockeyEngine(
         userTarget = null
     }
 
+    /**
+     * Returns the ID of a blue team striker mallet directly under (wx, wy), or -1 if none.
+     */
+    fun findTeammateAtWorld(wx: Float, wy: Float): Int {
+        var bestId = -1
+        var bestDist = Float.MAX_VALUE
+        for (p in players) {
+            if (p.team != 1) continue
+            val d = hypot(wx - p.x, wy - p.y)
+            if (d <= p.radius * 2.15f && d < bestDist) {
+                bestDist = d
+                bestId = p.id
+            }
+        }
+        return bestId
+    }
+
+    fun getActiveUserId(): Int = activeUserId
+
+    fun nudgeUserByRemote(dx: Float, dy: Float, stepDist: Float = 8.5f) {
+        val user = players.getOrNull(activeUserId) ?: return
+        hasStartedDrag = true
+        val base = userTarget ?: Vec2(user.x, user.y)
+        userTarget = Vec2(
+            (base.x + dx * stepDist).coerceIn(user.radius + 1f, worldWidth - user.radius - 1f),
+            (base.y + dy * stepDist).coerceIn(user.radius + 1f, worldHeight - user.radius - 1f)
+        )
+    }
+
     private fun buildFormation(userPos: PlayerPosition) {
         players.clear()
         val cx = worldWidth * 0.5f

@@ -352,6 +352,8 @@ data class TeamSettings(
     val selectedPosition: PlayerPosition = PlayerPosition.C,
     val periodSeconds: Int = 45,
     val soundEnabled: Boolean = true,
+    val musicVolume: Int = 50,
+    val sfxVolume: Int = 100,
     val hapticsEnabled: Boolean = true,
     val totalWins: Int = 0,
     val fastestShotKmh: Int = 0

@@ -22,6 +22,9 @@ class SoundEngine {
     @Volatile
     var enabled: Boolean = true
 
+    @Volatile
+    var volume: Float = 1.0f
+
     private val hitSoft by lazy { synthMalletHit(freq = 270.0, dur = 0.08, gain = 0.68, bright = false) }
     private val hitHard by lazy { synthMalletHit(freq = 395.0, dur = 0.12, gain = 0.90, bright = true) }
     private val superShot by lazy { synthSuperShot() }
@@ -98,7 +101,8 @@ class SoundEngine {
     }
 
     private fun playAsync(pcm: ShortArray, volume: Float) {
-        if (!enabled) return
+        val finalVolume = (volume * this.volume).coerceIn(0f, 1f)
+        if (!enabled || finalVolume <= 0.001f) return
         try {
             executor.execute {
                 try {
@@ -121,7 +125,7 @@ class SoundEngine {
                         .setTransferMode(AudioTrack.MODE_STATIC)
                         .build()
                     track.write(pcm, 0, pcm.size)
-                    track.setVolume(volume.coerceIn(0f, 1f))
+                    track.setVolume(finalVolume)
                     track.play()
                     val durationMs = (pcm.size * 1000L) / sampleRate
                     Thread.sleep(durationMs + 40L)

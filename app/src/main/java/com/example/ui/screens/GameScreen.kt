@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -16,8 +17,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,9 +37,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -51,17 +53,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -103,10 +116,13 @@ fun GameScreen(
     onRestart: () -> Unit,
     onReturnToMenu: () -> Unit,
     onToggleSound: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val latestOnStep by rememberUpdatedState(onStepFrame)
     val latestSnapshot by rememberUpdatedState(snapshot)
+    var isMouseLocked by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
 
     val isInteractive = snapshot.phase == TeamMatchPhase.PLAYING ||
         snapshot.phase == TeamMatchPhase.FACE_OFF ||
@@ -114,15 +130,22 @@ fun GameScreen(
 
     LaunchedEffect(isInteractive) {
         if (!isInteractive) {
+            isMouseLocked = false
             engine.clearUserTarget()
+        } else {
+            runCatching { focusRequester.requestFocus() }
         }
     }
 
     BackHandler {
-        when (snapshot.phase) {
-            TeamMatchPhase.PAUSED -> onResume()
-            TeamMatchPhase.FINISHED -> onReturnToMenu()
-            TeamMatchPhase.INTERMISSION -> Unit
+        when {
+            isMouseLocked -> {
+                isMouseLocked = false
+                engine.clearUserTarget()
+            }
+            snapshot.phase == TeamMatchPhase.PAUSED -> onResume()
+            snapshot.phase == TeamMatchPhase.FINISHED -> onReturnToMenu()
+            snapshot.phase == TeamMatchPhase.INTERMISSION -> Unit
             else -> onPause()
         }
     }
@@ -146,6 +169,41 @@ fun GameScreen(
         modifier = modifier
             .fillMaxSize()
             .background(ArenaVoid)
+            .focusRequester(focusRequester)
+            .focusable()
+            .onPreviewKeyEvent { ev ->
+                if (!isInteractive || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (ev.nativeKeyEvent.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W -> {
+                        engine.nudgeUserByRemote(0f, -1f)
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_S -> {
+                        engine.nudgeUserByRemote(0f, 1f)
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_A -> {
+                        engine.nudgeUserByRemote(-1f, 0f)
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_D -> {
+                        engine.nudgeUserByRemote(1f, 0f)
+                        true
+                    }
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_P -> {
+                        if (snapshot.phase == TeamMatchPhase.PAUSED) onResume() else onPause()
+                        true
+                    }
+                    KeyEvent.KEYCODE_ESCAPE -> {
+                        if (isMouseLocked) {
+                            isMouseLocked = false
+                            engine.clearUserTarget()
+                            true
+                        } else false
+                    }
+                    else -> false
+                }
+            }
     ) {
         Column(
             modifier = Modifier
@@ -156,17 +214,17 @@ fun GameScreen(
             BroadcastPeriodHud(
                 snapshot = snapshot,
                 arena = arena,
-                soundEnabled = settings.soundEnabled,
+                soundEnabled = settings.soundEnabled && (settings.musicVolume > 0 || settings.sfxVolume > 0),
                 onPause = onPause,
                 onToggleSound = onToggleSound,
+                onOpenSettings = onOpenSettings,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 620.dp)
+                    .widthIn(max = 680.dp)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )
 
-            // Exact playfield container: canvas + direct touch pointerInput share identical bounds
-            // so finger positions map 1:1 to striker mallet positions on the scrolling 6v6 rink.
+            // Exact playfield container: canvas + direct touch + mouse click-to-lock share identical bounds
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -174,40 +232,105 @@ fun GameScreen(
                     .testTag("game_rink_surface")
                     .pointerInput(isInteractive) {
                         if (!isInteractive) return@pointerInput
-                        awaitEachGesture {
-                            var activePointerId: PointerId? = null
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            activePointerId = down.id
-                            val startWorld = screenToTeamWorld(
-                                sx = down.position.x,
-                                sy = down.position.y,
-                                viewW = size.width.toFloat(),
-                                viewH = size.height.toFloat(),
-                                snapshot = latestSnapshot
-                            )
-                            engine.onTouchDownWorld(startWorld.x, startWorld.y)
-                            down.consume()
+                        awaitPointerEventScope {
+                            var activeTouchId: PointerId? = null
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val primary = event.changes.firstOrNull() ?: continue
+                                val isMouse = primary.type == PointerType.Mouse
 
-                            try {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == activePointerId }
-                                        ?: break
-                                    if (!change.pressed) {
-                                        break
+                                if (isMouse) {
+                                    when (event.type) {
+                                        PointerEventType.Press -> {
+                                            val world = screenToTeamWorld(
+                                                sx = primary.position.x,
+                                                sy = primary.position.y,
+                                                viewW = size.width.toFloat(),
+                                                viewH = size.height.toFloat(),
+                                                snapshot = latestSnapshot
+                                            )
+                                            if (event.buttons.isSecondaryPressed) {
+                                                // Right-click releases mouse lock
+                                                isMouseLocked = false
+                                                engine.clearUserTarget()
+                                            } else if (!isMouseLocked) {
+                                                // Single left-click attaches striker to mouse cursor!
+                                                isMouseLocked = true
+                                                engine.onTouchDownWorld(world.x, world.y)
+                                            } else {
+                                                // Already locked: clicking another blue teammate switches; clicking elsewhere unlocks
+                                                val hitId = engine.findTeammateAtWorld(world.x, world.y)
+                                                if (hitId >= 0 && hitId != engine.getActiveUserId()) {
+                                                    engine.onTouchDownWorld(world.x, world.y)
+                                                } else {
+                                                    isMouseLocked = false
+                                                    engine.clearUserTarget()
+                                                }
+                                            }
+                                            primary.consume()
+                                        }
+
+                                        PointerEventType.Move -> {
+                                            if (isMouseLocked) {
+                                                val world = screenToTeamWorld(
+                                                    sx = primary.position.x,
+                                                    sy = primary.position.y,
+                                                    viewW = size.width.toFloat(),
+                                                    viewH = size.height.toFloat(),
+                                                    snapshot = latestSnapshot
+                                                )
+                                                engine.setUserTargetWorld(world.x, world.y)
+                                                primary.consume()
+                                            }
+                                        }
+
+                                        else -> Unit
                                     }
-                                    val world = screenToTeamWorld(
-                                        sx = change.position.x,
-                                        sy = change.position.y,
-                                        viewW = size.width.toFloat(),
-                                        viewH = size.height.toFloat(),
-                                        snapshot = latestSnapshot
-                                    )
-                                    engine.setUserTargetWorld(world.x, world.y)
-                                    change.consume()
+                                } else {
+                                    // Standard instant touch-and-drag air-hockey control
+                                    when (event.type) {
+                                        PointerEventType.Press -> {
+                                            if (activeTouchId == null) {
+                                                isMouseLocked = false
+                                                activeTouchId = primary.id
+                                                val world = screenToTeamWorld(
+                                                    sx = primary.position.x,
+                                                    sy = primary.position.y,
+                                                    viewW = size.width.toFloat(),
+                                                    viewH = size.height.toFloat(),
+                                                    snapshot = latestSnapshot
+                                                )
+                                                engine.onTouchDownWorld(world.x, world.y)
+                                                primary.consume()
+                                            }
+                                        }
+
+                                        PointerEventType.Move -> {
+                                            val touchChange = event.changes.firstOrNull { it.id == activeTouchId }
+                                            if (touchChange != null && touchChange.pressed) {
+                                                val world = screenToTeamWorld(
+                                                    sx = touchChange.position.x,
+                                                    sy = touchChange.position.y,
+                                                    viewW = size.width.toFloat(),
+                                                    viewH = size.height.toFloat(),
+                                                    snapshot = latestSnapshot
+                                                )
+                                                engine.setUserTargetWorld(world.x, world.y)
+                                                touchChange.consume()
+                                            }
+                                        }
+
+                                        PointerEventType.Release -> {
+                                            val touchChange = event.changes.firstOrNull { it.id == activeTouchId }
+                                            if (touchChange != null || event.changes.none { it.pressed }) {
+                                                activeTouchId = null
+                                                engine.clearUserTarget()
+                                            }
+                                        }
+
+                                        else -> Unit
+                                    }
                                 }
-                            } finally {
-                                engine.clearUserTarget()
                             }
                         }
                     }
@@ -292,8 +415,24 @@ fun GameScreen(
                     }
                 }
 
+                // Mouse click-lock status chip when locked on TV/Desktop mouse
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isMouseLocked && isInteractive,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(180)),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp)
+                ) {
+                    StatusHintPill(
+                        icon = Icons.Rounded.Mouse,
+                        text = stringResource(R.string.mouse_locked_hint),
+                        accentColor = arena.p1Glow
+                    )
+                }
+
                 // Subtle buttonless drag hint until the player starts touching the ice
-                val showHint = !snapshot.hasStartedDrag &&
+                val showHint = !isMouseLocked && !snapshot.hasStartedDrag &&
                     (snapshot.phase == TeamMatchPhase.PLAYING || snapshot.phase == TeamMatchPhase.FACE_OFF)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showHint,
@@ -303,7 +442,11 @@ fun GameScreen(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 26.dp)
                 ) {
-                    DragHintPill(accentColor = arena.p1Glow)
+                    StatusHintPill(
+                        icon = Icons.Rounded.TouchApp,
+                        text = stringResource(R.string.touch_hint_drag),
+                        accentColor = arena.p1Glow
+                    )
                 }
             }
         }
@@ -329,6 +472,7 @@ fun GameScreen(
         ) {
             PauseOverlay(
                 onResume = onResume,
+                onSettings = onOpenSettings,
                 onRestart = onRestart,
                 onMenu = onReturnToMenu
             )
@@ -351,19 +495,23 @@ fun GameScreen(
 }
 
 @Composable
-private fun DragHintPill(accentColor: Color) {
-    val pulse by rememberInfiniteTransition(label = "drag_hint_pulse").animateFloat(
-        initialValue = 0.65f,
+private fun StatusHintPill(
+    icon: ImageVector,
+    text: String,
+    accentColor: Color
+) {
+    val pulse by rememberInfiniteTransition(label = "hint_pulse").animateFloat(
+        initialValue = 0.72f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 850),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "drag_hint_alpha"
+        label = "hint_alpha"
     )
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = ArenaDeepNavy.copy(alpha = 0.84f),
+        color = ArenaDeepNavy.copy(alpha = 0.86f),
         border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.55f * pulse)),
         modifier = Modifier.alpha(pulse)
     ) {
@@ -373,17 +521,17 @@ private fun DragHintPill(accentColor: Color) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                imageVector = Icons.Rounded.TouchApp,
+                imageVector = icon,
                 contentDescription = null,
                 tint = accentColor,
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = stringResource(R.string.touch_hint_drag),
+                text = text,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = ChakraPetchFamily,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp
+                    letterSpacing = 0.5.sp
                 ),
                 color = IceWhite
             )
@@ -398,6 +546,7 @@ private fun BroadcastPeriodHud(
     soundEnabled: Boolean,
     onPause: () -> Unit,
     onToggleSound: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val secsTotal = ceil(snapshot.periodTimeLeft).toInt().coerceAtLeast(0)
@@ -463,7 +612,7 @@ private fun BroadcastPeriodHud(
                             fontFamily = ChakraPetchFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = if (snapshot.isOvertime || secsTotal <= 10) BlazeOrange else IceWhite
+                        color = if (snapshot.isOvertime || (snapshot.gameMode.usePeriods && secsTotal <= 10)) BlazeOrange else IceWhite
                     )
                     Text(
                         text = periodLabel,
@@ -489,18 +638,34 @@ private fun BroadcastPeriodHud(
             }
         }
 
-        Surface(
-            shape = CircleShape,
-            color = ArenaSurface.copy(alpha = 0.88f),
-            border = BorderStroke(1.dp, ArenaBorder.copy(alpha = 0.75f))
-        ) {
-            IconButton(onClick = onToggleSound, modifier = Modifier.testTag("hud_sound_toggle")) {
-                Icon(
-                    imageVector = if (soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                    contentDescription = stringResource(R.string.cd_sound_toggle),
-                    tint = if (soundEnabled) IceCyan else IceMist.copy(alpha = 0.5f),
-                    modifier = Modifier.size(20.dp)
-                )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(
+                shape = CircleShape,
+                color = ArenaSurface.copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, ArenaBorder.copy(alpha = 0.75f))
+            ) {
+                IconButton(onClick = onToggleSound, modifier = Modifier.testTag("hud_sound_toggle")) {
+                    Icon(
+                        imageVector = if (soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                        contentDescription = stringResource(R.string.cd_sound_toggle),
+                        tint = if (soundEnabled) IceCyan else IceMist.copy(alpha = 0.5f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Surface(
+                shape = CircleShape,
+                color = ArenaSurface.copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, ArenaBorder.copy(alpha = 0.75f))
+            ) {
+                IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("hud_settings_button")) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.cd_settings),
+                        tint = IceWhite,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
@@ -610,6 +775,7 @@ private fun MiniStatChip(label: String, value: String, color: Color, modifier: M
 @Composable
 private fun PauseOverlay(
     onResume: () -> Unit,
+    onSettings: () -> Unit,
     onRestart: () -> Unit,
     onMenu: () -> Unit
 ) {
@@ -630,9 +796,9 @@ private fun PauseOverlay(
                 .widthIn(max = 320.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = stringResource(R.string.pause_title),
@@ -642,8 +808,9 @@ private fun PauseOverlay(
                     ),
                     color = IceWhite
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 OverlayActionButton(stringResource(R.string.btn_resume), Icons.Rounded.PlayArrow, true, "resume_button", onResume)
+                OverlayActionButton(stringResource(R.string.settings_title), Icons.Rounded.Settings, false, "pause_settings_button", onSettings)
                 OverlayActionButton(stringResource(R.string.btn_restart), Icons.Rounded.Refresh, false, "pause_restart_button", onRestart)
                 OverlayActionButton(stringResource(R.string.btn_menu), Icons.Rounded.Home, false, "pause_menu_button", onMenu)
             }
@@ -669,7 +836,7 @@ fun OverlayActionButton(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(52.dp)
             .clip(RoundedCornerShape(28.dp))
             .then(
                 if (primary) Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF0088EE), IceCyan)))

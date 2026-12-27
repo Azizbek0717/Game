@@ -47,8 +47,11 @@ class TeamHockeyViewModel(application: Application) : AndroidViewModel(applicati
     init {
         viewModelScope.launch {
             prefs.settingsFlow.collect { s ->
-                soundEngine.enabled = s.soundEnabled
-                menuMusic.setEnabled(s.soundEnabled)
+                soundEngine.enabled = s.soundEnabled && s.sfxVolume > 0
+                soundEngine.volume = s.sfxVolume / 100f
+                val musicActive = s.soundEnabled && s.musicVolume > 0
+                menuMusic.setEnabled(musicActive)
+                menuMusic.setVolume((s.musicVolume / 100f) * 0.85f)
                 engine.configure(
                     mode = s.selectedMode,
                     arena = s.selectedArena,
@@ -74,11 +77,14 @@ class TeamHockeyViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun syncMusicPlayback() {
         val state = _uiState.value
+        val vol = (state.settings.musicVolume / 100f) * 0.85f
         val shouldPlayMusic = isAppInForeground &&
             state.settings.soundEnabled &&
+            state.settings.musicVolume > 0 &&
             (state.route == AppRoute.MENU || state.route == AppRoute.POSITION_SELECT)
         if (shouldPlayMusic) {
-            menuMusic.start(volume = 0.42f)
+            menuMusic.setVolume(vol)
+            menuMusic.start(volume = vol)
         } else {
             menuMusic.stop()
         }
@@ -129,10 +135,50 @@ class TeamHockeyViewModel(application: Application) : AndroidViewModel(applicati
 
     fun toggleSound() {
         val next = !_uiState.value.settings.soundEnabled
-        soundEngine.enabled = next
-        menuMusic.setEnabled(next)
-        if (next) soundEngine.playClick()
+        val s = _uiState.value.settings
+        soundEngine.enabled = next && s.sfxVolume > 0
+        soundEngine.volume = s.sfxVolume / 100f
+        menuMusic.setEnabled(next && s.musicVolume > 0)
+        if (next && s.sfxVolume > 0) soundEngine.playClick()
         viewModelScope.launch { prefs.setSoundEnabled(next) }
+    }
+
+    fun setMusicVolume(percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        val scaled = (clamped / 100f) * 0.85f
+        menuMusic.setEnabled(clamped > 0)
+        menuMusic.setVolume(scaled)
+        _uiState.update {
+            it.copy(settings = it.settings.copy(musicVolume = clamped, soundEnabled = if (clamped > 0) true else it.settings.soundEnabled))
+        }
+        syncMusicPlayback()
+        viewModelScope.launch {
+            prefs.setMusicVolume(clamped)
+            if (clamped > 0 && !_uiState.value.settings.soundEnabled) {
+                prefs.setSoundEnabled(true)
+            }
+        }
+    }
+
+    fun setSfxVolume(percent: Int) {
+        val clamped = percent.coerceIn(0, 100)
+        soundEngine.volume = clamped / 100f
+        soundEngine.enabled = clamped > 0
+        _uiState.update {
+            it.copy(settings = it.settings.copy(sfxVolume = clamped, soundEnabled = if (clamped > 0) true else it.settings.soundEnabled))
+        }
+        viewModelScope.launch {
+            prefs.setSfxVolume(clamped)
+            if (clamped > 0 && !_uiState.value.settings.soundEnabled) {
+                prefs.setSoundEnabled(true)
+            }
+        }
+    }
+
+    fun toggleHaptics() {
+        val next = !_uiState.value.settings.hapticsEnabled
+        _uiState.update { it.copy(settings = it.settings.copy(hapticsEnabled = next)) }
+        viewModelScope.launch { prefs.setHapticsEnabled(next) }
     }
 
     fun startMatch() {

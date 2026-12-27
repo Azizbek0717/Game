@@ -31,6 +31,8 @@ class GamePreferences(private val context: Context) {
         val POSITION = stringPreferencesKey("selected_position")
         val PERIOD_SECONDS = intPreferencesKey("period_seconds")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        val MUSIC_VOLUME = intPreferencesKey("music_volume")
+        val SFX_VOLUME = intPreferencesKey("sfx_volume")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
     }
 
@@ -55,6 +57,8 @@ class GamePreferences(private val context: Context) {
                 }.getOrDefault(PlayerPosition.C),
                 periodSeconds = prefs[Keys.PERIOD_SECONDS] ?: 45,
                 soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
+                musicVolume = (prefs[Keys.MUSIC_VOLUME] ?: 50).coerceIn(0, 100),
+                sfxVolume = (prefs[Keys.SFX_VOLUME] ?: 100).coerceIn(0, 100),
                 hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
                 totalWins = prefs[Keys.TOTAL_WINS] ?: 0,
                 fastestShotKmh = prefs[Keys.FASTEST_SHOT] ?: 0
@@ -83,6 +87,14 @@ class GamePreferences(private val context: Context) {
 
     suspend fun setSoundEnabled(enabled: Boolean) {
         context.hockeyDataStore.edit { it[Keys.SOUND_ENABLED] = enabled }
+    }
+
+    suspend fun setMusicVolume(percent: Int) {
+        context.hockeyDataStore.edit { it[Keys.MUSIC_VOLUME] = percent.coerceIn(0, 100) }
+    }
+
+    suspend fun setSfxVolume(percent: Int) {
+        context.hockeyDataStore.edit { it[Keys.SFX_VOLUME] = percent.coerceIn(0, 100) }
     }
 
     suspend fun setHapticsEnabled(enabled: Boolean) {

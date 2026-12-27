@@ -51,7 +51,7 @@ private fun computeCameraTransform(
 ): CameraTransform {
     val padX = if (snapshot.gameMode.fitFullRink) 9f else 10f
     val padY = if (snapshot.gameMode.fitFullRink) 16f else 22f
-    val scale = if (snapshot.gameMode.fitFullRink) {
+    val scale = if (snapshot.gameMode.fitFullRink || viewW > viewH * 1.15f) {
         minOf(
             viewW / (snapshot.worldWidth + padX * 2f),
             viewH / (snapshot.worldHeight + padY * 2f)

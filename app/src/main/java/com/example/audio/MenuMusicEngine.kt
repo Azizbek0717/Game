@@ -33,6 +33,9 @@ class MenuMusicEngine {
     @Volatile
     private var currentVolume = 0.42f
 
+    @Volatile
+    private var activeTrack: AudioTrack? = null
+
     private var workerThread: Thread? = null
 
     private val loopBuffer: ShortArray by lazy { synthesizeAnthemLoop() }
@@ -44,9 +47,22 @@ class MenuMusicEngine {
         }
     }
 
-    fun start(volume: Float = 0.42f) {
+    fun setVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        currentVolume = clamped
+        try {
+            activeTrack?.setVolume(clamped)
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun start(volume: Float = currentVolume) {
         currentVolume = volume.coerceIn(0f, 1f)
-        if (!isEnabled || isPlaying) return
+        try {
+            activeTrack?.setVolume(currentVolume)
+        } catch (_: Throwable) {
+        }
+        if (!isEnabled || currentVolume <= 0.001f || isPlaying) return
         isPlaying = true
 
         workerThread = Thread({
@@ -77,6 +93,7 @@ class MenuMusicEngine {
                     .build()
 
                 val pcm = loopBuffer
+                activeTrack = track
                 track.setVolume(currentVolume)
                 track.play()
 
@@ -95,6 +112,7 @@ class MenuMusicEngine {
             } catch (_: Throwable) {
                 // Safe shutdown on hardware/lifecycle interruption
             } finally {
+                activeTrack = null
                 try {
                     track?.pause()
                     track?.flush()
