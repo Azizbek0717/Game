@@ -65,8 +65,24 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Verify APK output
+      - name: Sign APK with v1, v2, v3 and verify
         run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT_DIR="$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n1)"
+          APK_IN="app/build/outputs/apk/debug/app-debug.apk"
+          APK_OUT="app/build/outputs/apk/debug/app-debug-signed.apk"
+          "$BT_DIR/apksigner" sign \
+            --ks debug.keystore \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$APK_OUT" \
+            "$APK_IN"
+          mv "$APK_OUT" "$APK_IN"
+          "$BT_DIR/apksigner" verify --verbose "$APK_IN"
           ls -lh app/build/outputs/apk/debug/
 
       - name: Upload APK artifact
